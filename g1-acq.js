@@ -408,6 +408,7 @@ function createG1MappingConfig(store) {
   var TEST_KEY = "g1.pro.annual.test.v1";
   var SCAN_KEY = "g1.sku.scan.v1";
   var DEBUG_KEY = "g1.debug.logs.v1";
+  var HIT_AUDIT_KEY = "jl.g1.rewrite.hits.v1";
   var DEBUG_LIMIT = 25;
   var SCAN_LIMIT = 300;
   var RECENT_LIMIT = 10;
@@ -464,6 +465,9 @@ function createG1MappingConfig(store) {
     return mappings[id];
   });
 
+  // Retain actual per-SKU rewrite hits separately from the last-response status.
+  try { recordHitAudit(); } catch (e) { console.log("[g1-acq] hit audit unavailable"); }
+
   // Always save live debug log entry for every one.google.com response
   try {
     saveDebugLog(url, body, isTargetEndpoint, foundSkusInThisResp, sources, hits, mappingConfig);
@@ -506,6 +510,26 @@ function createG1MappingConfig(store) {
     console.log("[g1-acq] " + source.id + " -> " + source.to + " x" + source.count);
   });
   $done(hits ? { body: out } : {});
+
+  function recordHitAudit() {
+    var store = typeof $persistentStore !== "undefined" ? $persistentStore : null;
+    if (!store || typeof store.read !== "function" || typeof store.write !== "function") return;
+    var watched = ["g1.ios.30tb.ai.pro.m","g1.ios.20tb.m.v2"];
+    var rows = watched.map(function (id) {
+      var rule = mappingEngine.resolve(id, mappingConfig);
+      var matched = mappings[id];
+      var seen = foundSkusInThisResp.some(function (s) { return s === id || s.indexOf(id+" (x") === 0; });
+      return {id:id,seen:seen,target:rule ? rule.to : "",ruleEnabled:!!rule,hits:matched ? matched.count : 0};
+    });
+    if (!isTargetEndpoint && !rows.some(function (x) {return x.seen;})) return;
+    var raw = [];
+    try {raw = JSON.parse(store.read(HIT_AUDIT_KEY) || "[]"); if(!Array.isArray(raw))raw=[];} catch(e){raw=[];}
+    var path = url.split(/[?#]/)[0].replace(/^https:\/\/[^/]+/, "").replace(/^\/u\/\d+\//, "/");
+    var found = /^\/(about\/plans|[a-zA-Z-]{1,32})(?:\/|$)/.exec(path);
+    raw.push({at:new Date().toISOString(),path:found ? found[1] : "other",
+      rewriteEndpoint:isTargetEndpoint,mappingStatus:mappingConfig.status,rows:rows});
+    store.write(JSON.stringify(raw.slice(-40)),HIT_AUDIT_KEY);
+  }
 
   function collectOriginalSkus(originalBody) {
     var now = new Date().toISOString();
