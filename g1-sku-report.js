@@ -4,10 +4,10 @@
 (function () {
   var ROOT = "https://one.google.com/g1-sku-report";
   var VERSION = "v9.6.0";
-  var COLLECTOR_VERSION = "g1-acq-v9.6-tr-ultra";
+  var COLLECTOR_VERSION = "g1-acq-v9.6-pro-99p-jl";
   var DEBUG_KEY = "g1.debug.logs.v1";
   var MODE_NAMES = {
-    discount75: "默认：土区 Ultra 30TB / 20TB",
+    discount75: "默认：Pro 5TB 99% 优惠映射",
     custom: "手动映射",
     trial: "Ultra 1个月免费试用优先（历史模式）",
     discount: "Ultra 三个月一折优先（历史模式）"
@@ -22,7 +22,7 @@
 function createG1MappingConfig(store) {
   var KEY = "g1.sku.mappings.v1";
   var LIMIT = 30;
-  var DEFAULT_REVISION = "defaults-v9-tr-ultra";
+  var DEFAULT_REVISION = "defaults-v9-pro-99p-jl";
   var SOURCE_PREFIX = "g1.ios.2tb.";
   var READ_ERROR = "本地映射存储暂未就绪，本次保持响应原样。";
   var CONFIG_ERROR = "映射配置格式异常，当前暂停改写；请恢复默认后重新编辑。";
@@ -33,8 +33,7 @@ function createG1MappingConfig(store) {
 
   function defaults() {
     return [
-      { id: "tr-ultra-30tb", match: "exact", from: "g1.ios.30tb.ai.pro.m", to: "g1.ios.30tb.m", enabled: true },
-      { id: "tr-ultra-20tb", match: "exact", from: "g1.ios.20tb.m.v2", to: "g1.ios.20tb.m", enabled: true }
+      { id: "pro-1yuan", match: "exact", from: "g1.ios.20tb.m.v2", to: "com.google.gemini.2tb.ai.m.3month_ip_99p", enabled: true }
     ];
   }
 
