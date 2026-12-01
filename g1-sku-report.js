@@ -6,6 +6,7 @@
   var VERSION = "v9.6.0";
   var COLLECTOR_VERSION = "g1-acq-v9.6-pro-99p-jl";
   var DEBUG_KEY = "g1.debug.logs.v1";
+  var HIT_AUDIT_KEY = "jl.g1.rewrite.hits.v1";
   var MODE_NAMES = {
     discount75: "默认：Pro 5TB 99% 优惠映射",
     custom: "手动映射",
@@ -494,7 +495,8 @@ function createG1MappingConfig(store) {
       var scanCleared = storage.write("{}", SCAN_KEY);
       var testCleared = storage.write("{}", TEST_KEY);
       var debugCleared = storage.write("[]", DEBUG_KEY);
-      clearMessage = scanCleared && testCleared && debugCleared ? "本工具的采集、测试与调试日志记录已清空，映射配置保持原样。" : "本地记录清空未完成。";
+      var hitCleared = storage.write("[]", HIT_AUDIT_KEY);
+      clearMessage = scanCleared && testCleared && debugCleared && hitCleared ? "本工具的采集、测试与调试日志记录已清空，映射配置保持原样。" : "本地记录清空未完成。";
     } catch (error) {
       clearMessage = "本地存储接口暂未就绪。";
     }
@@ -669,12 +671,15 @@ function createG1MappingConfig(store) {
   var targetOrigin = recordedTarget && /^(?:user-specified|user-configured|pattern-derived|legacy)$/.test(storedOrigin) ?
     storedOrigin : recordedTarget === DEFAULT_TARGET ? "user-specified" :
       recordedTarget === LEGACY_TARGET ? "legacy" : "";
+  var hitAudits = [];
   var debugLogs = [];
   if (storageAvailable) {
     try {
       var rawDebug = JSON.parse($persistentStore.read(DEBUG_KEY) || "[]");
       if (Array.isArray(rawDebug)) debugLogs = rawDebug.slice(-25);
     } catch (e) { debugLogs = []; }
+    try { var recent = JSON.parse($persistentStore.read(HIT_AUDIT_KEY) || "[]");
+      if (Array.isArray(recent)) hitAudits = recent.slice(-40); } catch(e) {hitAudits=[];}
   }
   var report = {
     schemaVersion: 1,
@@ -683,6 +688,7 @@ function createG1MappingConfig(store) {
     configuredTarget: config.target,
     storageAvailable: storageAvailable,
     debugLogs: debugLogs,
+    hitAudits: hitAudits,
     mappingConfig: {
       status: config.status, revision: config.revision, updatedAt: config.updatedAt,
       mode: config.mode, customized: config.customized, rules: config.rules,
@@ -935,6 +941,38 @@ function createG1MappingConfig(store) {
       "<p class=note>恢复默认会把当前规则替换为 2TB 12个月90p、20TB / 30TB 三个月75p三条内建规则；采集和执行历史保留。</p></section>");
     return parts.join("");
   }
+  function hitAuditSection(items) {
+    var titles = [
+      {id:"g1.ios.30tb.ai.pro.m",title:"Ultra 20x (30 TB)"},
+      {id:"g1.ios.20tb.m.v2",title:"Ultra 5x (20 TB) / Pro"}
+    ];
+    var parts = ["<section><h2>实际 SKU 改写命中检查</h2>",
+      "<p class=note>根据真实执行的替换次数判断；不会替代 Apple 的支付结果。记录最近 40 次相关响应。</p>",
+      "<p>当前启用：" + escape(config.rules.filter(function(r){return r.enabled;}).map(function(r){
+         return r.from + " → " + r.to; }).join("; ") || "无") + "</p>",
+      "<div class=scroll><table><thead><tr><th>套餐</th><th>目标 SKU</th><th>结果</th><th>命中</th><th>UTC 时间</th></tr></thead><tbody>"];
+    titles.forEach(function(w) {
+      var latest = null;
+      for (var i=items.length-1;i>=0;i--) {
+        var e=items[i], line=Array.isArray(e.rows)?e.rows.filter(function(x){return x.id===w.id;})[0]:null;
+        if(line && (line.seen || line.hits>0)){latest={event:e,line:line};break;}
+      }
+      var state = "尚未观察到源 SKU";
+      if(latest) {
+        if(latest.line.hits>0)state="实际已替换";
+        else if(!latest.event.rewriteEndpoint)state="源 SKU 出现，路径不在改写范围";
+        else if(!latest.line.ruleEnabled)state="源 SKU 出现，但当前规则未启用";
+        else if(latest.event.mappingStatus!=="default" && latest.event.mappingStatus!=="custom")state="本地映射配置异常";
+        else state="源 SKU 出现，但未发生实际替换";
+      }
+      parts.push("<tr><td>"+escape(w.title)+"</td><td><code>"+
+        escape(latest ? latest.line.target || "未启用" : "—")+"</code></td><td>"+
+        escape(state)+"</td><td>"+(latest?latest.line.hits:0)+"</td><td>"+
+        escape(latest?latest.event.at:"—")+"</td></tr>");
+    });
+    parts.push("</tbody></table></div><p class=note>只有 20x 显示「实际已替换」且目标为 g1.ios.30tb.m，才证明脚本把旧价目标写入了响应；这仍不等于 Apple 商品可购。当前默认的 Pro 模板不包含 20x 映射。</p></section>");
+    return parts.join("");
+  }
   var latestScan = report.scan.recentResponses.length ?
     report.scan.recentResponses[report.scan.recentResponses.length - 1] : null;
   var scanVersionStatus = report.scan.version === COLLECTOR_VERSION ?
@@ -968,7 +1006,7 @@ function createG1MappingConfig(store) {
     noticeText ? "<p class=success role=status>" + escape(noticeText) + "</p>" : "",
     clearMessage ? "<p>" + escape(clearMessage) + "</p>" : "",
     storageAvailable ? "" : "<p>本地存储接口暂未就绪；此页尚未读取到采集记录。</p>",
-    presetTemplates(), iosCampaignTrapper(), debugLogSection(debugLogs), mappingEditor(),
+    hitAuditSection(hitAudits), presetTemplates(), iosCampaignTrapper(), debugLogSection(debugLogs), mappingEditor(),
     "<section><h2>采集运行记录</h2>",
     "<p>实际采集脚本：<code>" + escape(report.scan.version || "暂无记录") + "</code><br>实际采集模式：" + modeName(report.scan.mode) + "<br>" + scanVersionStatus + "</p>",
     "<p>已扫描文本响应：" + report.scan.scannedResponses + "；已记录非文本响应：" + report.scan.nonTextResponses +
