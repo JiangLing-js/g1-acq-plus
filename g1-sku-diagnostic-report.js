@@ -34,7 +34,8 @@
     matchedResponses: saved.matchedResponses || 0,
     truncated: saved.truncated === true,
     skus: skus,
-    events: events
+    events: events,
+    dryRunMode: true
   };
   function esc(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) {
@@ -62,6 +63,9 @@
       "<a class=btn href='" + ROOT + "?format=json'>导出 JSON</a>",
       "<a class=btn href='" + ROOT + "?clear=1'>清空扫描记录</a></div>",
       cleared ? "<p>扫描记录已清空。</p>" : "",
+      "<h2>模拟改写命中检查（不实际改写）</h2>",
+      "<p class=note>模拟命中表示源 SKU 出现在可改写路径；不代表真实执行了替换或 App Store 可购买。实际命中请查看改写模块的管理页。</p>",
+      renderDryRuns(events),
       "<h2>疑似 30 TB / Ultra 编号</h2>",
       table(skus.filter(function (s) { return /30tb|ultra/i.test(s.id); })),
       "<h2>疑似 20 TB 编号</h2>",
@@ -81,6 +85,28 @@
       "<p class=muted>本机页面由 Shadowrocket 请求脚本生成；只有手机上启用扫描模块时该地址才会打开。请勿同时启用改写模块。</p>",
       "</body></html>");
     return body.join("");
+  }
+  function renderDryRuns(events) {
+    var rules = [
+      {name:"Ultra 20x 旧价",from:"g1.ios.30tb.ai.pro.m",to:"g1.ios.30tb.m"},
+      {name:"Ultra 5x 旧价",from:"g1.ios.20tb.m.v2",to:"g1.ios.20tb.m"},
+      {name:"Pro 99p",from:"g1.ios.20tb.m.v2",to:"com.google.gemini.2tb.ai.m.3month_ip_99p"}
+    ];
+    var html = ["<table><thead><tr><th>规则</th><th>源 SKU → 目标 SKU</th><th>最近源 SKU</th><th>请求路径</th><th>诊断结果</th></tr></thead><tbody>"];
+    rules.forEach(function (r) {
+      var latest = null;
+      for (var i = events.length - 1; i >= 0; i--) {
+        var e = events[i];
+        var v = Array.isArray(e.dryRun) ? e.dryRun.filter(function (x) {return x.from === r.from && x.to === r.to;})[0] : null;
+        if (v && v.observed > 0) { latest = {e:e,v:v}; break; }
+      }
+      var status = !latest ? "尚未观察到" : latest.v.wouldHit ? "模拟命中（可改写路径）" : "扫描到了，但改写路径不支持";
+      html.push("<tr><td>" + esc(r.name) + "</td><td><code>" + esc(r.from) + " → " + esc(r.to) +
+        "</code></td><td>" + esc(latest ? latest.e.at : "—") + "</td><td>" + esc(latest ? latest.e.route : "—") +
+        "</td><td>" + esc(status) + "</td></tr>");
+    });
+    html.push("</tbody></table>");
+    return html.join("");
   }
   function table(items) {
     if (!items.length) return "<p class=muted>暂无候选编号。</p>";
@@ -104,6 +130,13 @@
       "Responses: " + info.responses, "Matched: " + info.matchedResponses,
       "SKU count: " + skus.length, "", "[SKUs]"];
     skus.forEach(function (s) { lines.push(s.id + " | count=" + s.count + " | lastSeen=" + s.lastSeen); });
+    lines.push("", "[Dry-run rewrite checks: NOT actual rewrites]");
+    events.forEach(function (e) {
+      if (!Array.isArray(e.dryRun)) return;
+      e.dryRun.forEach(function (r) {
+        if (r.observed > 0) lines.push(e.at+" | "+e.route+" | "+r.name+" | observed="+r.observed+" | wouldHit="+r.wouldHit);
+      });
+    });
     lines.push("", "[Recent responses]");
     events.slice().reverse().forEach(function (e) {
       lines.push([e.at,e.route,e.status,"distinct="+e.distinct,"new="+e.newCount].join(" | "));
