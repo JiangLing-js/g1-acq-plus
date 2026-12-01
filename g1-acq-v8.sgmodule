@@ -1,5 +1,5 @@
-#!name=JiangLing G1 Ultra TR (30TB 20x / 20TB 5x)
-#!desc=Custom fork: Turkey legacy Ultra 30TB (20x) and 20TB (5x) are default mappings. Local saved custom rules may take precedence. Check actual price in Apple Store before paying.
+#!name=JiangLing G1 Pro 99p Test (5TB)
+#!desc=Custom fork: default Pro 5TB 99p mapping from the 20TB slot. Existing saved custom rules may take precedence. Check actual item and renewal price before paying.
 #!system=ios
 
 [Rule]
