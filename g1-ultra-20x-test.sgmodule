@@ -1,13 +1,13 @@
-#!name=JiangLing Ultra 20x Legacy SKU Test
-#!desc=仅测试 30TB 源 SKU -> g1.ios.30tb.m；不修改当前 20TB/5x SKU；本机状态页 https://one.google.com/g1-20x-status
+#!name=JiangLing Ultra 20x com.google.one SKU Test
+#!desc=仅测试 30TB 源 SKU -> com.google.one.30tb.m；不修改当前 20TB/5x SKU；本机状态页 https://one.google.com/g1-20x-status
 #!system=ios
 
 [Rule]
 AND,((PROTOCOL,UDP),(DEST-PORT,443)),REJECT-NO-DROP
 
 [Script]
-jl-ultra-20x-test = type=http-response,pattern=^https:\/\/one\.google\.com\/,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/JiangLing-js/g1-acq-plus/main/g1-ultra-20x-test.js
-jl-ultra-20x-status = type=http-request,pattern=^https:\/\/one\.google\.com\/g1-20x-status(?:\?.*)?$,script-path=https://raw.githubusercontent.com/JiangLing-js/g1-acq-plus/main/g1-ultra-20x-status.js
+jl-ultra-20x-test = type=http-response,pattern=^https:\/\/one\.google\.com\/,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/JiangLing-js/g1-acq-plus/main/g1-ultra-20x-test.js?v=google-one-30tb-20261201
+jl-ultra-20x-status = type=http-request,pattern=^https:\/\/one\.google\.com\/g1-20x-status(?:\?.*)?$,script-path=https://raw.githubusercontent.com/JiangLing-js/g1-acq-plus/main/g1-ultra-20x-status.js?v=google-one-30tb-20261201
 
 [MITM]
 hostname = %APPEND% one.google.com
