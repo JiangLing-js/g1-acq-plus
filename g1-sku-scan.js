@@ -1,96 +1,106 @@
-/* Passive product-ID collection for Shadowrocket; original responses pass through. */
+/* JiangLing passive Google One/Gemini SKU diagnostics. No response modification. */
 "use strict";
-
 (function () {
-  var STORE_KEY = "g1.sku.scan.v1";
-  var LIMIT = 300;
-  var url = typeof $request === "object" && $request ? $request.url : "";
-  var body = typeof $response === "object" && $response ? $response.body : undefined;
-
-  if (typeof url !== "string" || !/^https:\/\/one\.google\.com\//.test(url) ||
-      /^https:\/\/one\.google\.com\/g1-sku-report\/?(?:\?|$)/.test(url) ||
-      typeof body !== "string") {
+  var KEY = "jl.g1.sku.scan.v2";
+  var VERSION = "jl-passive-scan-v1";
+  var MAX_SKUS = 300;
+  var MAX_EVENTS = 30;
+  var MAX_BODY = 4000000;
+  var url = typeof $request !== "undefined" && $request ? String($request.url || "") : "";
+  var matchHost = /^https:\/\/(one|gemini)\.google\.com\//.exec(url);
+  if (!matchHost || /^https:\/\/one\.google\.com\/g1-scan-view(?:[/?#]|$)/.test(url)) {
     $done({});
     return;
   }
-
+  var body = typeof $response !== "undefined" && $response ? $response.body : null;
   var now = new Date().toISOString();
+  var store = typeof $persistentStore !== "undefined" ? $persistentStore : null;
   var saved = {};
   try {
-    if (typeof $persistentStore !== "undefined" && typeof $persistentStore.read === "function") {
-      saved = JSON.parse($persistentStore.read(STORE_KEY) || "{}");
+    if (store && typeof store.read === "function") {
+      saved = JSON.parse(store.read(KEY) || "{}");
     }
-  } catch (error) {
-    saved = {};
-  }
-  if (!saved || saved.schemaVersion !== 1) saved = {};
-
-  var byId = Object.create(null);
+  } catch (e) { saved = {}; }
+  if (!saved || saved.schemaVersion !== 2) saved = {};
+  var skus = Array.isArray(saved.skus) ? saved.skus.slice(0, MAX_SKUS) : [];
+  var rows = Object.create(null);
   var ids = [];
-  var validId = /^(?:g1\.|com\.google\.one\.)[A-Za-z0-9._-]{1,160}$/;
-  var oldRows = Array.isArray(saved.skus) ? saved.skus : [];
-  oldRows.slice(0, LIMIT).forEach(function (row) {
-    if (!row || typeof row.id !== "string" || !validId.test(row.id) || byId[row.id]) return;
-    var count = Number(row.count);
-    byId[row.id] = {
-      id: row.id,
+  var valid = /^(?:g1\.|com\.google\.(?:one|gemini)\.)[A-Za-z0-9._-]{1,160}$/;
+  skus.forEach(function (item) {
+    if (!item || typeof item.id !== "string" || !valid.test(item.id) || rows[item.id]) return;
+    var count = Number(item.count);
+    rows[item.id] = {
+      id: item.id,
       count: isFinite(count) && count > 0 ? Math.floor(count) : 0,
-      lastSeen: typeof row.lastSeen === "string" ? row.lastSeen.slice(0, 32) : ""
+      lastSeen: typeof item.lastSeen === "string" ? item.lastSeen.slice(0, 32) : ""
     };
-    ids.push(row.id);
+    ids.push(item.id);
   });
-
-  // Decode escaped dots for discovery only. The response body is kept intact.
-  var text = body.replace(/\\u002e|\\x2e|&#0*46;|&#x0*2e;|&period;/gi, ".");
-  var token = /(^|[^A-Za-z0-9._@%-])((?:g1\.|com\.google\.one\.)[A-Za-z0-9._-]+)(?=$|[^A-Za-z0-9._-])/g;
-  var match;
-  var found = Object.create(null);
-  var hitCount = 0;
+  var path = url.split(/[?#]/)[0].replace(/^https:\/\/[^/]+/, "").replace(/^\/u\/\d+\//, "/");
+  var category = "other";
+  if (/^\/about\/plans(?:\/|$)/.test(path)) category = "about/plans";
+  else {
+    var seg = /^\/([a-zA-Z-]{1,32})(?:\/|$)/.exec(path);
+    if (seg) category = seg[1].toLowerCase();
+  }
+  // Store only the host and a sanitized path category, never URL query parameters.
+  var route = matchHost[1] + ".google.com/" + category;
+  var matched = Object.create(null);
+  var total = 0, newCount = 0;
   var truncated = saved.truncated === true;
-  while ((match = token.exec(text)) !== null) {
-    var id = match[2];
-    if (!validId.test(id)) continue;
-    found[id] = (found[id] || 0) + 1;
-    hitCount += 1;
-    if (!byId[id]) {
-      if (ids.length >= LIMIT) {
-        truncated = true;
-        continue;
+  var status = "non-text";
+  var used = 0;
+  if (typeof body === "string") {
+    used = Math.min(body.length, MAX_BODY);
+    var text = body.slice(0, MAX_BODY).replace(/\\u002e|\\x2e|&#0*46;|&#x0*2e;|&period;/gi, ".");
+    var token = /(^|[^A-Za-z0-9._@%-])((?:g1\.|com\.google\.(?:one|gemini)\.)[A-Za-z0-9._-]+)(?=$|[^A-Za-z0-9._-])/g;
+    var m;
+    while ((m = token.exec(text)) !== null) {
+      var id = m[2];
+      if (!valid.test(id)) continue;
+      matched[id] = (matched[id] || 0) + 1;
+      total++;
+      if (!rows[id]) {
+        if (ids.length >= MAX_SKUS) { truncated = true; continue; }
+        rows[id] = { id: id, count: 0, lastSeen: now };
+        ids.push(id);
+        newCount++;
       }
-      byId[id] = { id: id, count: 0, lastSeen: now };
-      ids.push(id);
+      rows[id].count++;
+      rows[id].lastSeen = now;
     }
-    byId[id].count += 1;
-    byId[id].lastSeen = now;
+    status = total ? "sku-found" : "no-sku";
+    if (body.length > MAX_BODY) status += "-partial";
   }
-
-  function priorCount(value) {
-    var number = Number(value);
-    return isFinite(number) && number > 0 ? Math.floor(number) : 0;
+  function num(n) {
+    var value = Number(n);
+    return isFinite(value) && value > 0 ? Math.floor(value) : 0;
   }
+  var event = {
+    at: now, route: route, status: status,
+    size: typeof body === "string" ? body.length : 0,
+    examined: used, occurrences: total, distinct: Object.keys(matched).length,
+    newCount: newCount, ids: Object.keys(matched).sort().slice(0, 30)
+  };
+  var events = Array.isArray(saved.events) ? saved.events.slice(-MAX_EVENTS + 1) : [];
+  events.push(event);
   var state = {
-    schemaVersion: 1,
-    version: "pro-annual-test-v2",
-    updatedAt: now,
-    scannedResponses: priorCount(saved.scannedResponses) + 1,
-    matchedResponses: priorCount(saved.matchedResponses) + (hitCount > 0 ? 1 : 0),
-    limit: LIMIT,
+    schemaVersion: 2, version: VERSION, updatedAt: now,
+    responses: num(saved.responses) + 1,
+    textResponses: num(saved.textResponses) + (typeof body === "string" ? 1 : 0),
+    matchedResponses: num(saved.matchedResponses) + (total > 0 ? 1 : 0),
     truncated: truncated,
-    skus: ids.sort().map(function (id) { return byId[id]; })
+    skus: ids.sort().map(function (id) { return rows[id]; }),
+    events: events
   };
   var stored = false;
   try {
-    if (typeof $persistentStore !== "undefined" && typeof $persistentStore.write === "function") {
-      stored = $persistentStore.write(JSON.stringify(state), STORE_KEY);
+    if (store && typeof store.write === "function") {
+      stored = store.write(JSON.stringify(state), KEY) === true;
     }
-  } catch (error) {
-    stored = false;
-  }
-
-  console.log("[g1-sku-scan] candidates=" + Object.keys(found).length +
-    " occurrences=" + hitCount + " saved=" + (stored ? "yes" : "no"));
-  Object.keys(found).sort().slice(0, LIMIT).forEach(function (id) {
-    console.log("[g1-sku-scan] " + id + " x" + found[id]);
-  });
+  } catch (e) { stored = false; }
+  console.log("[jl-g1-scan] " + route + " status=" + status +
+    " distinct=" + Object.keys(matched).length + " added=" + newCount +
+    " stored=" + (stored ? "yes" : "no"));
   $done({});
 })();
