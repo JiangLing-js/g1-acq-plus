@@ -2,8 +2,8 @@
 "use strict";
 (function () {
   var ROOT = "https://one.google.com/g1-20x-status";
-  var KEY = "jl.g1.20x.test.v1";
-  var SOURCE = "g1.ios.30tb.ai.pro.m", TARGET = "g1.ios.30tb.m";
+  var KEY = "jl.g1.20x.test.v2";
+  var SOURCE = "g1.ios.30tb.ai.pro.m", TARGET = "com.google.one.30tb.m";
   var url = typeof $request !== "undefined" && $request ? String($request.url || "") : "";
   if (!/^https:\/\/one\.google\.com\/g1-20x-status(?:[/?#]|$)/.test(url)) {
     $done({});
