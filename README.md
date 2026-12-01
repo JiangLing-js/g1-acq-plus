@@ -1,5 +1,14 @@
 # G1 ACQ Plus (`v9.6.0`) — Google AI Pro (5TB) & Ultra (20TB / 30TB) 全平台隐藏优惠终极工具箱（iOS 小火箭模块 + Android MuMu 脚本强拉）
 
+## ✅ JiangLing Fork：SKU 改写命中核验（新增）
+
+- **模拟命中检查（只读）**：使用 `g1-sku-scan.sgmodule`，打开 Safari 的 `https://one.google.com/g1-scan-view`，看是否扫描到 20x、5x 的源 SKU 且满足改写请求路径。此模式不会进行真正的响应替换。
+- **实际改写命中检查**：停用扫描模块，只启用 `g1-acq-v8.sgmodule`。打开 `https://one.google.com/g1-sku-report`，查看「实际 SKU 改写命中检查」，页面保留最近 40 次相关响应；可以区分“源 SKU 没出现”、“规则未启用”、“请求路径不支持”、“实际已替换”，并显示最终目标 SKU。
+- **注意**：目前改写模块的默认规则仍是 Pro 99p。若要测试 20x 旧价的**实际替换**，必须在管理面板切换到 `tr-ultra-legacy` 模板；否则 20x 显示“规则未启用”属于正常现象。改写命中不代表 Apple 已接受订单。
+- 每次测试只启用其中一个模块；完成后可以关闭 HTTPS 解密。请勿提交含账号信息的原始网络日志。
+
+---
+
 ## 🔎 JiangLing Fork：SKU 被动扫描（不改写、不付款）
 
 本 Fork 另提供**独立扫描模块**，用于验证 Google One / Gemini 页面当前返回了哪些商品编号；这与原有改写模块不同。扫描输出仅表示“编号曾在响应文本出现”，不能证明对应 SKU 目前可购买。
