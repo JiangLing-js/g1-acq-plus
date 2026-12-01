@@ -938,7 +938,7 @@ function createG1MappingConfig(store) {
     if (config.rules.length >= engine.limit) parts.push("<p class=note>已达到规则上限，删除一条后即可新增。</p>");
     parts.push("<form class=reset method=get action=\"" + ROOT + "\">" + revisionInput() +
       "<button type=submit name=action value=reset" + (!writable ? " disabled" : "") + ">恢复默认映射</button></form>",
-      "<p class=note>恢复默认会把当前规则替换为 2TB 12个月90p、20TB / 30TB 三个月75p三条内建规则；采集和执行历史保留。</p></section>");
+      "<p class=note>恢复默认会将当前规则切换为 Pro 5TB 99p 单条默认映射；采集和执行历史保留。</p></section>");
     return parts.join("");
   }
   function hitAuditSection(items) {
@@ -979,7 +979,7 @@ function createG1MappingConfig(store) {
     "记录来自本版采集脚本；按响应时间与计数判断是否产生了新记录。" :
     report.scan.version ? "旧采集记录；尚未保存本版采集响应记录。" : "尚未保存本版采集响应记录。";
   var configuredOffers = config.mode === "discount75" ?
-    "当前默认的 20TB / 30TB 使用 Ultra 三个月 75p（2.5折），没有备用档。" :
+    "当前默认启用的是 Pro 5TB 99p 映射；Ultra 20x 的旧价映射默认未启用。" :
     config.mode === "custom" ? "当前使用手动映射，目标以映射管理中的启用规则为准。" : "当前映射配置未就绪，暂停改写。";
   var statuses = {
     "rewritten": "已执行字符串替换",
