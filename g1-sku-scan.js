@@ -2,7 +2,7 @@
 "use strict";
 (function () {
   var KEY = "jl.g1.sku.scan.v2";
-  var VERSION = "jl-passive-scan-v1";
+  var VERSION = "jl-passive-scan-v2";
   var MAX_SKUS = 300;
   var MAX_EVENTS = 30;
   var MAX_BODY = 4000000;
@@ -76,8 +76,18 @@
     var value = Number(n);
     return isFinite(value) && value > 0 ? Math.floor(value) : 0;
   }
+  var eligible = /^https:\/\/one\.google\.com\/(?:u\/\d+\/)?(?:ai|plans|subscribe|upsell|about\/plans)(?:[/?#]|$)/.test(url);
+  var probeRules = [
+    {name:"20x old price",from:"g1.ios.30tb.ai.pro.m",to:"g1.ios.30tb.m"},
+    {name:"5x old price",from:"g1.ios.20tb.m.v2",to:"g1.ios.20tb.m"},
+    {name:"Pro 99p",from:"g1.ios.20tb.m.v2",to:"com.google.gemini.2tb.ai.m.3month_ip_99p"}
+  ];
+  var dryRun = probeRules.map(function (r) {
+    var observed = matched[r.from] || 0;
+    return {name:r.name,from:r.from,to:r.to,observed:observed,wouldHit:eligible ? observed : 0};
+  });
   var event = {
-    at: now, route: route, status: status,
+    at: now, route: route, status: status, eligibleEndpoint: eligible, dryRun: dryRun,
     size: typeof body === "string" ? body.length : 0,
     examined: used, occurrences: total, distinct: Object.keys(matched).length,
     newCount: newCount, ids: Object.keys(matched).sort().slice(0, 30)
