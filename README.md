@@ -1,5 +1,18 @@
 # G1 ACQ Plus (`v9.6.0`) — Google AI Pro (5TB) & Ultra (20TB / 30TB) 全平台隐藏优惠终极工具箱（iOS 小火箭模块 + Android MuMu 脚本强拉）
 
+## 🔎 JiangLing Fork：SKU 被动扫描（不改写、不付款）
+
+本 Fork 另提供**独立扫描模块**，用于验证 Google One / Gemini 页面当前返回了哪些商品编号；这与原有改写模块不同。扫描输出仅表示“编号曾在响应文本出现”，不能证明对应 SKU 目前可购买。
+
+- **扫描模块地址**：`https://raw.githubusercontent.com/JiangLing-js/g1-acq-plus/main/g1-sku-scan.sgmodule`
+- **本机报告入口（启用扫描模块后 Safari 打开）**：`https://one.google.com/g1-scan-view`
+- **操作**：小火箭先**禁用** `JiangLing G1 Pro 99p Test` 等所有 SKU 改写模块，再导入并启用被动扫描模块；在自己的设备上开启 HTTPS 解密（证书需已信任），重开 Google One / Gemini 升级页面，最后进入报告页查看 20TB / 30TB 编号。可导出 TXT 或 JSON。
+- **隐私**：只保存编号、时间、脱敏路径类别和统计信息，不保存响应正文、查询参数和账户数据。扫描使用本地持久存储，与旧的 SKU 映射/扫描记录分离；完成后可在报告页清空扫描记录并关闭 HTTPS 解密。
+- **故障判断**：报告没有新响应通常表示脚本未截获该路径/域名，不能据此断言 SKU 已下架；有响应但 `no-sku` 表示该响应未发现符合格式的编号；即便发现 SKU，也仍需从正式 App Store 购买流程核实商品和价格。
+
+---
+
+
 > **开源出处与致谢（Attribution & Credits）**
 > - **iOS 模块部分**基于开源项目 [**`crhywun/g1-acq`**](https://github.com/crhywun/g1-acq)（[@crhywun](https://github.com/crhywun)）扩展构建，同步了 `com.google.gemini.*` 命名空间引擎与本机可视化规则编辑器架构；感谢 [@duwqijlk](https://github.com/duwqijlk) 在 [PR #8](https://github.com/crhywun/g1-acq/pull/8) 中贡献的 **`com.google.gemini.2tb.ai.m.3month_ip_99p`** 实测方案。
 > - **Android 脚本强拉部分**位于本仓库 [**`android-mumu-scripts/`**](android-mumu-scripts/) 目录，基于 **MuMu 模拟器 (Root) + Frida + Google Play `BillingClient`** 原生接口直接向 Google Play 商店强拉隐藏 \$0 免费试用与 1 折收银台。
