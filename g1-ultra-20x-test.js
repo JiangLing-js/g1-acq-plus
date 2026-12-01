@@ -4,9 +4,9 @@
  */
 "use strict";
 (function () {
-  var KEY = "jl.g1.20x.test.v1";
+  var KEY = "jl.g1.20x.test.v2";
   var SOURCE = "g1.ios.30tb.ai.pro.m";
-  var TARGET = "g1.ios.30tb.m";
+  var TARGET = "com.google.one.30tb.m";
   var url = typeof $request !== "undefined" && $request ? String($request.url || "") : "";
   if (!/^https:\/\/one\.google\.com\//.test(url) ||
       /^https:\/\/one\.google\.com\/g1-20x-status(?:[/?#]|$)/.test(url)) {
