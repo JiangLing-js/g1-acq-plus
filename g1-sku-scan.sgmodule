@@ -1,4 +1,4 @@
-#!name=JiangLing SKU Passive Scanner (No Rewrite)
+#!name=JiangLing SKU Scanner + Dry Run Hit Check
 #!desc=仅扫描 one.google.com / gemini.google.com 返回的 SKU，不改写套餐、不触发支付；Safari 打开 https://one.google.com/g1-scan-view 查看报告
 #!system=ios
 
@@ -7,8 +7,8 @@
 AND,((PROTOCOL,UDP),(DEST-PORT,443)),REJECT-NO-DROP
 
 [Script]
-jl-g1-sku-scan = type=http-response,pattern=^https:\/\/(?:one|gemini)\.google\.com\/,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/JiangLing-js/g1-acq-plus/main/g1-sku-scan.js
-jl-g1-sku-scan-view = type=http-request,pattern=^https:\/\/one\.google\.com\/g1-scan-view(?:\?.*)?$,script-path=https://raw.githubusercontent.com/JiangLing-js/g1-acq-plus/main/g1-sku-diagnostic-report.js
+jl-g1-sku-scan = type=http-response,pattern=^https:\/\/(?:one|gemini)\.google\.com\/,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/JiangLing-js/g1-acq-plus/main/g1-sku-scan.js?v=dry-run-20261201
+jl-g1-sku-scan-view = type=http-request,pattern=^https:\/\/one\.google\.com\/g1-scan-view(?:\?.*)?$,script-path=https://raw.githubusercontent.com/JiangLing-js/g1-acq-plus/main/g1-sku-diagnostic-report.js?v=dry-run-20261201
 
 [MITM]
 hostname = %APPEND% one.google.com, gemini.google.com
