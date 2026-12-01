@@ -678,8 +678,8 @@ function createG1MappingConfig(store) {
       var rawDebug = JSON.parse($persistentStore.read(DEBUG_KEY) || "[]");
       if (Array.isArray(rawDebug)) debugLogs = rawDebug.slice(-25);
     } catch (e) { debugLogs = []; }
-    try { var recent = JSON.parse($persistentStore.read(HIT_AUDIT_KEY) || "[]");
-      if (Array.isArray(recent)) hitAudits = recent.slice(-40); } catch(e) {hitAudits=[];}
+    try { var hitRawEvents = JSON.parse($persistentStore.read(HIT_AUDIT_KEY) || "[]");
+      if (Array.isArray(hitRawEvents)) hitAudits = hitRawEvents.slice(-40); } catch(e) {hitAudits=[];}
   }
   var report = {
     schemaVersion: 1,
